@@ -1,24 +1,12 @@
-module "machine-config" {
-  source = "../machine-config"
-  machine_type = var.talos_machine_type
-  cluster_config = var.cluster_config
-  kubernetes_version = var.kubernetes_version
-  #hostname = var.hostname
-  nics = var.nics
-  install_disk = var.install_disk
-  install_image = var.talos_image.installer
-  node_labels = var.node_labels
-  node_annotations = var.node_annotations
-  node_taints = var.node_taints
-  bootstrap = var.bootstrap
-  extra_mounts = var.extra_mounts
-  extra_config_patches = var.extra_config_patches
-}
+# Apply-only module: applies a pre-generated machine configuration to a node
+# and optionally bootstraps it. Config generation lives in ../machine-config;
+# callers generate configs separately and pass the rendered YAML in via
+# var.machine_configuration_input.
 
 #https://github.com/ionfury/homelab-modules/blob/main/modules/talos-cluster/apply.tf#L6
 resource "talos_machine_configuration_apply" "this" {
   client_configuration        = var.cluster_config.client_configuration
-  machine_configuration_input = module.machine-config.machine_configuration
+  machine_configuration_input = var.machine_configuration_input
   node                        = var.ip
 
   # on_destroy = {

@@ -5,6 +5,18 @@ machine:
       #%{ for name, nic in nics }
       - deviceSelector:
           hardwareAddr: ${nic.mac}
+      #%{ if nic.static_ip != null }
+        addresses:
+          - ${nic.static_ip}/${split("/", nic.network.cidr)[1]}
+        routes:
+          - network: 0.0.0.0/0
+            gateway: ${nic.network.gateway}
+            metric: ${nic.route_metric}
+      #%{ else }
+        # Explicit link config disables default DHCP, so enable it explicitly.
+        # https://docs.siderolabs.com/talos/v1.14/networking/configuration/dynamic#dhcpv4-configuration
+        dhcp: true
+      #%{ endif }
       #%{ if machine_type == "controlplane" && cluster_config.network.cidr == nic.network.cidr }
         vip:
           ip: ${cluster_config.vip_ip}

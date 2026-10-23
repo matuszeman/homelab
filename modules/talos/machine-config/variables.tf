@@ -36,11 +36,11 @@ variable "install_image" {}
 variable "nics" {
   type = map(object({
     mac: string
-    #static_ip = optional(string)
-    #route_metric = optional(number, 0)
+    static_ip = optional(string)
+    route_metric = optional(number, 0)
     network: object({
-      #nameservers = set(string)
-      #gateway = string
+      nameservers = optional(set(string))
+      gateway = optional(string)
       cidr = string
     })
   }))

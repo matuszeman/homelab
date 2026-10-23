@@ -1,3 +1,4 @@
-output "machine_configuration" {
-  value = module.machine-config.machine_configuration
+output "machine_configuration_input" {
+  value     = talos_machine_configuration_apply.this.machine_configuration_input
+  sensitive = true
 }
