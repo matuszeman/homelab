@@ -25,6 +25,7 @@ data "talos_machine_configuration" "this" {
     # controlplane
     var.machine_type != "controlplane" ? null : templatefile("${path.module}/controlplane.yaml", {
       cluster_config = var.cluster_config
+      cert_sans      = var.cert_sans
     }),
     # bootstrap controlplane
     var.bootstrap == false ? null : templatefile("${path.module}/bootstrap.yaml", {}),

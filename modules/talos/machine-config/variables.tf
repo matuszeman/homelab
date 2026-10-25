@@ -30,6 +30,16 @@ variable "machine_type" {
 variable "bootstrap" {
   type = bool
 }
+variable "cert_sans" {
+  type        = list(string)
+  default     = []
+  description = "Extra certSANs (e.g. node DNS name + node IP) added to apiServer and machine certs, in addition to the VIP DNS/IP."
+}
+variable "sanitized_config_path" {
+  type        = string
+  default     = null
+  description = "If set, write the sanitized (secrets redacted) machine config to this file path. Lets callers commit/diff the config without their own local_file resource."
+}
 variable "install_disk" {}
 variable "install_image" {}
 #variable "hostname" {}

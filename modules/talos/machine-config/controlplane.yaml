@@ -30,10 +30,16 @@ cluster:
       - 127.0.0.1
       - ${cluster_config.vip_dns}
       - ${cluster_config.vip_ip}
+      #%{ for san in cert_sans }
+      - ${san}
+      #%{ endfor }
 machine:
   certSANs:
     - ${cluster_config.vip_dns}
     - ${cluster_config.vip_ip}
+    #%{ for san in cert_sans }
+    - ${san}
+    #%{ endfor }
   nodeLabels:
     #%{ if cluster_config.allow_scheduling_on_control_planes }
     node.kubernetes.io/exclude-from-external-load-balancers:

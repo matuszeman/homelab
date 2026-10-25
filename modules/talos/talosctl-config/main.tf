@@ -1,8 +1,9 @@
 data "talos_client_configuration" "this" {
   cluster_name         = var.cluster_config.cluster_name
   client_configuration = var.cluster_config.client_configuration
-  # TODO use node IPs/DNS names, use vip_dns only for kubectl config
   endpoints            = [var.cluster_config.vip_dns]
+  # Optional default node targets (node-scoped commands without -n). Empty = none.
+  nodes = var.nodes
 }
 
 resource "local_file" "this" {
