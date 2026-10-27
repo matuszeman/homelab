@@ -1,0 +1,5 @@
+suite: default values
+tests:
+  - it: renders default manifests
+    asserts:
+      - matchSnapshot: {}

@@ -1,12 +1,12 @@
 dependencies:
 - name: argo-cd
   repository: https://argoproj.github.io/argo-helm
-  version: 9.4.1
+  version: 9.5.11
 - name: idp-app
   repository: https://matuszeman.github.io/charts
-  version: 5.10.0
+  version: 6.5.0
 - name: idp-app
   repository: https://matuszeman.github.io/charts
-  version: 5.10.0
-digest: sha256:78fd471cef8307d9a547db1e9a143c72b7bba10a93f3ebbf2c20473d05e8560e
-generated: "2026-04-10T19:11:37.851087+02:00"
+  version: 6.5.0
+digest: sha256:112cb0f998434332f325d58139bcb79452aa03a141668b374c8cd864576628b4
+generated: "2026-10-27T09:11:59.813304+01:00"
