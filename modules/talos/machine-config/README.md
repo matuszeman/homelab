@@ -1,7 +1,8 @@
 # talos/machine-config
 
 Renders a Talos machine configuration for one node (`talos_machine_configuration`) from
-`cluster_config` (shared cluster secrets/identity) plus per-node inputs. Patches:
+`cluster_config` (shared cluster secrets/identity) plus per-node inputs. Patches, from
+`templates/<contract>/`:
 
 | Patch               | Applied to                     |
 |---------------------|--------------------------------|
@@ -9,6 +10,33 @@ Renders a Talos machine configuration for one node (`talos_machine_configuration
 | `controlplane.yaml` | controlplane nodes (incl. CNI) |
 | `bootstrap.yaml`    | bootstrap controlplane node    |
 | `worker.yaml`       | worker nodes                   |
+
+## Config contract
+
+`talos_version` is the Talos config contract, not the installed Talos version (`install_image`).
+Keep it at the version the cluster was created with during OS upgrades, and bump it deliberately once
+all nodes run at least that version. Bumping it regenerates the config: review the diff.
+
+The template set is the newest one at or below the contract (`null` = provider default, v1.14 with
+talos provider 0.12):
+
+| Contract | Templates         | Status                                                                                        |
+|----------|-------------------|-----------------------------------------------------------------------------------------------|
+| < v1.14  | `templates/v1.12` | In use (v1alpha1 fields)                                                                      |
+| ≥ v1.14  | `templates/v1.14` | **Draft.** Still patches v1alpha1 fields; must move to the v1.14 documents before use (below) |
+
+The v1.14 contract generates typed documents instead of most v1alpha1 fields, so `templates/v1.14`
+needs rewriting before any cluster bumps to it:
+
+| v1alpha1 field patched today                  | v1.14 document                              |
+|-----------------------------------------------|---------------------------------------------|
+| `machine.install`                             | `UnattendedInstallConfig` (both = rejected) |
+| `machine.nodeLabels` / `nodeTaints`, CP label | `KubeNodeConfig` (`labels`, `taints`)       |
+| `machine.kubelet.*`                           | `KubeletConfig`                             |
+
+Verify with a real render and `talosctl validate --mode metal` (v1.14 client). The sanitizer
+(`sanitize.sh`) must also cover the new secret-bearing documents (`DiscoveryIdentityConfig`,
+`KubeAPIServerCAConfig`, ...) before sanitized configs get committed.
 
 `machine_configuration_sanitized` is the same config with secrets redacted (see `sanitize.tf`).
 

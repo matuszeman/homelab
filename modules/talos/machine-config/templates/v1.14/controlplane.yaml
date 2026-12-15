@@ -40,11 +40,7 @@ machine:
     #%{ for san in cert_sans }
     - ${san}
     #%{ endfor }
-  nodeLabels:
-    #%{ if cluster_config.allow_scheduling_on_control_planes }
-    node.kubernetes.io/exclude-from-external-load-balancers:
-      $patch: delete
-    #%{ endif }
+# TODO: v1.14 documents - allowSchedulingOnControlPlanes label/taint now live in KubeNodeConfig
 #%{ if cni.flannel_disabled }
 ---
 # https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium

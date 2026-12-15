@@ -12,7 +12,7 @@ data "talos_machine_configuration" "this" {
 
   config_patches = compact([
     # common
-    templatefile("${path.module}/common.yaml", {
+    templatefile("${local.templates_dir}/common.yaml", {
       nics = var.nics
       machine_type = var.machine_type
       cluster_config = var.cluster_config
@@ -24,7 +24,7 @@ data "talos_machine_configuration" "this" {
       extra_mounts = var.extra_mounts
     }),
     # controlplane
-    var.machine_type != "controlplane" ? null : templatefile("${path.module}/controlplane.yaml", {
+    var.machine_type != "controlplane" ? null : templatefile("${local.templates_dir}/controlplane.yaml", {
       cluster_config = var.cluster_config
       cert_sans      = var.cert_sans
       cni = {
@@ -34,9 +34,9 @@ data "talos_machine_configuration" "this" {
       }
     }),
     # bootstrap controlplane
-    var.bootstrap == false ? null : templatefile("${path.module}/bootstrap.yaml", {}),
+    var.bootstrap == false ? null : templatefile("${local.templates_dir}/bootstrap.yaml", {}),
     # worker (optional, currently just common, but can be extended)
-    var.machine_type == "worker" ? templatefile("${path.module}/worker.yaml", {}) : null,
+    var.machine_type == "worker" ? templatefile("${local.templates_dir}/worker.yaml", {}) : null,
     # extra patches (e.g. UserVolumeConfig)
     length(var.extra_config_patches) > 0 ? join("\n---\n", var.extra_config_patches) : null,
   ])
@@ -66,4 +66,10 @@ locals {
   # [major, minor] of var.talos_version, e.g. v1.14.1
   talos_version_parts = var.talos_version == null ? null : [for p in regex("^v?(\\d+)\\.(\\d+)", var.talos_version) : tonumber(p)]
   talos_version_1_14  = try(local.talos_version_parts[0] > 1 || local.talos_version_parts[1] >= 14, false)
+}
+
+# Patch templates per Talos config contract (templates/<contract>/), the newest set <= talos_version.
+# null talos_version = provider default contract (v1.14 with talos provider 0.12).
+locals {
+  templates_dir = "${path.module}/templates/${var.talos_version == null || local.talos_version_1_14 ? "v1.14" : "v1.12"}"
 }

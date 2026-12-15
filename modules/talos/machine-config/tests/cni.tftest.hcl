@@ -272,3 +272,33 @@ run "accepts_hubble_cronjob_tls" {
     error_message = "hubble.tls.auto.method=cronJob must be accepted."
   }
 }
+
+run "contract_v1_12_templates" {
+  command = plan
+
+  variables {
+    talos_version = "v1.12.6"
+  }
+
+  assert {
+    condition     = strcontains(data.talos_machine_configuration.this.config_patches[1], "exclude-from-external-load-balancers:\n      $patch: delete")
+    error_message = "v1.12 contract must delete the controlplane exclude-from-external-load-balancers label when scheduling on controlplanes."
+  }
+  assert {
+    condition     = !strcontains(data.talos_machine_configuration.this.config_patches[1], "kind: ")
+    error_message = "v1.12 contract templates must not render v1.14 documents."
+  }
+}
+
+run "contract_v1_14_templates" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.8"
+  }
+
+  assert {
+    condition     = !strcontains(data.talos_machine_configuration.this.config_patches[1], "$patch: delete")
+    error_message = "v1.14 contract must not patch v1alpha1 nodeLabels (label lives in KubeNodeConfig)."
+  }
+}
