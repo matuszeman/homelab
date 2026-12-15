@@ -1,5 +1,6 @@
 output "machine_configuration" {
-  value = data.talos_machine_configuration.this.machine_configuration
+  value     = data.talos_machine_configuration.this.machine_configuration
+  sensitive = true
 }
 
 # Same config as machine_configuration but with secret material redacted,

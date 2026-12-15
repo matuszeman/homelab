@@ -45,3 +45,25 @@ machine:
     node.kubernetes.io/exclude-from-external-load-balancers:
       $patch: delete
     #%{ endif }
+#%{ if cni.flannel_disabled }
+---
+# https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete
+#%{ endif }
+#%{ if cni.kube_proxy_disabled }
+---
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false
+#%{ endif }
+#%{ if cni.inline_manifest != null }
+---
+# Talos only creates missing resources, sync changes with: talosctl upgrade-k8s --to <current version>
+apiVersion: v1alpha1
+kind: KubeInlineManifestConfig
+name: cilium
+manifest: |
+  ${indent(2, cni.inline_manifest)}
+#%{ endif }

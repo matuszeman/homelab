@@ -82,3 +82,39 @@ variable "extra_config_patches" {
   default     = []
   description = "Additional raw YAML config patches (e.g. UserVolumeConfig)"
 }
+
+# Talos version contract for the generated config (talos_machine_configuration.talos_version).
+# null = provider default. Required (>= v1.14) for non-default cni.
+variable "talos_version" {
+  type    = string
+  default = null
+}
+
+# CNI - see README.md#cni
+# name: flannel (Talos default) | cilium (Talos inline manifest) | none (CNI managed externally)
+variable "cni" {
+  default = {}
+  type = object({
+    name                = optional(string, "flannel")
+    kube_proxy_disabled = optional(bool, false)
+    cilium = optional(object({
+      version = string
+      values  = optional(list(string), [])
+      # false = cni none without the Cilium manifest (e.g. migration from flannel)
+      inline_manifest = optional(bool, true)
+      namespace       = optional(string, "kube-system")
+      # helm template target, defaults to var.kubernetes_version
+      kubernetes_version = optional(string)
+    }))
+  })
+
+  validation {
+    condition     = contains(["flannel", "cilium", "none"], var.cni.name)
+    error_message = "cni.name must be one of: flannel, cilium, none."
+  }
+
+  validation {
+    condition     = var.cni.name != "cilium" || var.cni.cilium != null
+    error_message = "cni.cilium must be set when cni.name is cilium."
+  }
+}

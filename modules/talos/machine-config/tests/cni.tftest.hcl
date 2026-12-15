@@ -1,0 +1,274 @@
+# CNI rules from https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium
+# terraform test (offline, providers mocked)
+
+mock_provider "talos" {}
+mock_provider "local" {}
+mock_provider "external" {
+  mock_data "external" {
+    defaults = { result = { sanitized = "" } }
+  }
+}
+mock_provider "helm" {
+  mock_data "helm_template" {
+    defaults = { manifest = "apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: cilium\n" }
+  }
+}
+
+variables {
+  cluster_config = {
+    cluster_name = "test"
+    machine_secrets = {
+      certs = {
+        etcd               = { cert = "x", key = "x" }
+        k8s                = { cert = "x", key = "x" }
+        k8s_aggregator     = { cert = "x", key = "x" }
+        k8s_serviceaccount = { key = "x" }
+        os                 = { cert = "x", key = "x" }
+      }
+      cluster    = { id = "x", secret = "x" }
+      secrets    = { bootstrap_token = "x", secretbox_encryption_secret = "x" }
+      trustdinfo = { token = "x" }
+    }
+    client_configuration               = {}
+    cluster_endpoint                   = "https://cl.example:6443"
+    allow_scheduling_on_control_planes = true
+    metrics_server_enabled             = true
+    network                            = { cidr = "192.168.128.0/22" }
+    vip_ip                             = "192.168.128.33"
+    vip_dns                            = "cl.example"
+    registries_config                  = {}
+  }
+  kubernetes_version = "1.35.3"
+  machine_type       = "controlplane"
+  bootstrap          = false
+  install_disk       = "/dev/sda"
+  install_image      = "factory.talos.dev/installer/test:v1.14.0"
+  nics               = {}
+
+  cilium = {
+    version = "1.20.5"
+    values  = ["hubble:\n  enabled: false\n"]
+  }
+}
+
+run "defaults_unchanged" {
+  command = plan
+
+  assert {
+    condition     = length(data.talos_machine_configuration.this.config_patches) == 2
+    error_message = "Default cni must not add patches."
+  }
+  assert {
+    condition = alltrue([for p in data.talos_machine_configuration.this.config_patches :
+      !strcontains(p, "KubeFlannelCNIConfig") && !strcontains(p, "KubeProxyConfig") && !strcontains(p, "KubeInlineManifestConfig")
+    ])
+    error_message = "Default cni must not render CNI documents."
+  }
+  assert {
+    condition     = data.talos_machine_configuration.this.talos_version == null
+    error_message = "talos_version must default to the provider default."
+  }
+}
+
+run "cilium_controlplane" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.0"
+    cni = {
+      name                = "cilium"
+      kube_proxy_disabled = true
+      cilium              = var.cilium
+    }
+  }
+
+  assert {
+    condition = alltrue([for d in ["kind: KubeFlannelCNIConfig\n$patch: delete", "kind: KubeProxyConfig\nenabled: false", "kind: KubeInlineManifestConfig\nname: cilium"] :
+      strcontains(data.talos_machine_configuration.this.config_patches[1], d)
+    ])
+    error_message = "Controlplane must disable flannel + kube-proxy and carry the cilium inline manifest."
+  }
+  assert {
+    condition     = strcontains(data.talos_machine_configuration.this.config_patches[1], "\n  kind: ServiceAccount\n")
+    error_message = "Inline manifest must be embedded as an indented block."
+  }
+  assert {
+    condition     = data.helm_template.cilium[0].namespace == "kube-system" && data.helm_template.cilium[0].kube_version == "1.35.3"
+    error_message = "Cilium must render into kube-system for the node kubernetes_version."
+  }
+  assert {
+    condition = alltrue([for k, v in { kubeProxyReplacement = true, k8sServiceHost = "localhost", k8sServicePort = 7445 } :
+      merge([for d in data.helm_template.cilium[0].values : yamldecode(d)]...)[k] == v
+    ])
+    error_message = "Talos required values (KubePrism, KPR) must be applied last."
+  }
+}
+
+run "cilium_with_kube_proxy" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.0"
+    cni = {
+      name   = "cilium"
+      cilium = var.cilium
+    }
+  }
+
+  assert {
+    condition     = !strcontains(data.talos_machine_configuration.this.config_patches[1], "KubeProxyConfig")
+    error_message = "kube-proxy must stay enabled."
+  }
+  assert {
+    condition     = !can(merge([for d in data.helm_template.cilium[0].values : yamldecode(d)]...).k8sServiceHost)
+    error_message = "KubePrism values only without kube-proxy."
+  }
+}
+
+run "cilium_worker" {
+  command = plan
+
+  variables {
+    machine_type  = "worker"
+    talos_version = "v1.14.0"
+    cni = {
+      name                = "cilium"
+      kube_proxy_disabled = true
+      cilium              = var.cilium
+    }
+  }
+
+  assert {
+    condition = alltrue([for p in data.talos_machine_configuration.this.config_patches :
+      !strcontains(p, "KubeFlannelCNIConfig") && !strcontains(p, "KubeInlineManifestConfig")
+    ])
+    error_message = "CNI documents and inline manifests are controlplane only."
+  }
+}
+
+run "cilium_phase1_without_manifest" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.0"
+    cni = {
+      name                = "cilium"
+      kube_proxy_disabled = true
+      cilium              = merge(var.cilium, { inline_manifest = false })
+    }
+  }
+
+  assert {
+    condition = (
+      strcontains(data.talos_machine_configuration.this.config_patches[1], "kind: KubeFlannelCNIConfig") &&
+      !strcontains(data.talos_machine_configuration.this.config_patches[1], "KubeInlineManifestConfig") &&
+      length(data.helm_template.cilium) == 0
+    )
+    error_message = "inline_manifest=false must disable flannel without rendering Cilium."
+  }
+}
+
+run "cilium_custom_namespace" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.0"
+    cni = {
+      name   = "cilium"
+      cilium = merge(var.cilium, { namespace = "cilium" })
+    }
+  }
+
+  assert {
+    condition = alltrue([for s in ["\"kind\": \"Namespace\"", "\"name\": \"cilium\"", "\"pod-security.kubernetes.io/enforce\": \"privileged\""] :
+      strcontains(data.talos_machine_configuration.this.config_patches[1], s)
+    ])
+    error_message = "Custom namespace must be created with privileged pod security."
+  }
+}
+
+run "requires_talos_1_14" {
+  command = plan
+
+  variables {
+    talos_version = "v1.12.6"
+    cni = {
+      name   = "cilium"
+      cilium = var.cilium
+    }
+  }
+
+  expect_failures = [data.talos_machine_configuration.this]
+}
+
+run "requires_talos_version" {
+  command = plan
+
+  variables {
+    cni = {
+      name                = "flannel"
+      kube_proxy_disabled = true
+    }
+  }
+
+  expect_failures = [data.talos_machine_configuration.this]
+}
+
+run "rejects_reserved_values" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.0"
+    cni = {
+      name   = "cilium"
+      cilium = merge(var.cilium, { values = ["hubble:\n  enabled: false\n", "k8sServicePort: 6443\n"] })
+    }
+  }
+
+  expect_failures = [data.talos_machine_configuration.this]
+}
+
+run "rejects_bpf_masquerade" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.0"
+    cni = {
+      name   = "cilium"
+      cilium = merge(var.cilium, { values = ["hubble:\n  enabled: false\nbpf:\n  masquerade: true\n"] })
+    }
+  }
+
+  expect_failures = [data.talos_machine_configuration.this]
+}
+
+run "rejects_hubble_helm_tls" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.0"
+    cni = {
+      name   = "cilium"
+      cilium = merge(var.cilium, { values = [] })
+    }
+  }
+
+  expect_failures = [data.talos_machine_configuration.this]
+}
+
+run "accepts_hubble_cronjob_tls" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.0"
+    cni = {
+      name   = "cilium"
+      cilium = merge(var.cilium, { values = ["hubble:\n  tls:\n    auto:\n      method: cronJob\n"] })
+    }
+  }
+
+  assert {
+    condition     = length(data.helm_template.cilium) == 1
+    error_message = "hubble.tls.auto.method=cronJob must be accepted."
+  }
+}

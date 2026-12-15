@@ -80,7 +80,6 @@ resource "proxmox_virtual_environment_vm" "this" {
     iothread = true
     cache        = "writethrough"
     file_format  = "raw"
-    #file_id = var.pve_iso_file_id
   }
 
   dynamic "disk" {

@@ -10,6 +10,9 @@ terraform {
     external = {
       source = "hashicorp/external"
     }
+    helm = {
+      source = "hashicorp/helm"
+      version = ">= 3.0.0"
+    }
   }
 }
-
