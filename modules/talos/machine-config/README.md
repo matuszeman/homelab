@@ -34,7 +34,8 @@ needs rewriting before any cluster bumps to it:
 | `machine.nodeLabels` / `nodeTaints`, CP label | `KubeNodeConfig` (`labels`, `taints`)       |
 | `machine.kubelet.*`                           | `KubeletConfig`                             |
 
-Verify with a real render and `talosctl validate --mode metal` (v1.14 client). The sanitizer
+Verify with a real render and `talosctl validate --mode cloud` (v1.14 client, nocloud). Full plan
+with the field-to-document mapping: `locations/hml/cl1-cluster/talos-config-v1.14.md` (gitops repo). The sanitizer
 (`sanitize.sh`) must also cover the new secret-bearing documents (`DiscoveryIdentityConfig`,
 `KubeAPIServerCAConfig`, ...) before sanitized configs get committed.
 
