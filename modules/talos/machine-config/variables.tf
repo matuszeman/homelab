@@ -118,3 +118,10 @@ variable "cni" {
     error_message = "cni.cilium must be set when cni.name is cilium."
   }
 }
+
+# SecurityProfileConfig.workloadIsolation (talos_version >= v1.14). null = Talos default for the
+# contract (true for v1.14). In-tree (non-CSI) iSCSI volumes don't work with isolation.
+variable "workload_isolation" {
+  type    = bool
+  default = null
+}

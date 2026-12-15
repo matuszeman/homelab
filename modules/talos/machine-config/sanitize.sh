@@ -25,6 +25,21 @@ paths=(
   ".cluster.aescbcEncryptionSecret"
   ".cluster.secretboxEncryptionSecret"
   ".cluster.etcd.ca"
+  # v1.14 contract documents (top-level fields of the document that owns them)
+  ".clusterSecret"        # DiscoveryIdentityConfig
+  ".issuingCA.key"        # KubeAPIServerCAConfig, KubeAggregatorCAConfig
+  ".issuer.privateKey"    # KubeServiceAccountConfig
+  ".username"             # RegistryAuthConfig
+  ".password"             # RegistryAuthConfig
+  ".auth"                 # RegistryAuthConfig
+  ".identityToken"        # RegistryAuthConfig
+  ".clientIdentity.key"   # RegistryTLSConfig
+  ".headers"              # KubeExternalManifestConfig (may carry credentials)
+)
+
+# Secret-bearing fields with generic names, scoped to their document kind (kind:path).
+kind_paths=(
+  "KubeEtcdEncryptionConfig:.config"
 )
 
 # For each path: only touch documents where it exists (no null injection), and
@@ -33,6 +48,11 @@ paths=(
 expr=""
 for p in "${paths[@]}"; do
   clause="with(select(${p} != null); (${p} | .. | select(tag != \"!!map\" and tag != \"!!seq\")) = \"REDACTED\")"
+  expr="${expr:+$expr | }${clause}"
+done
+for kp in "${kind_paths[@]}"; do
+  k="${kp%%:*}"; p="${kp#*:}"
+  clause="with(select(.kind == \"${k}\" and ${p} != null); (${p} | .. | select(tag != \"!!map\" and tag != \"!!seq\")) = \"REDACTED\")"
   expr="${expr:+$expr | }${clause}"
 done
 

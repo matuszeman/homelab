@@ -298,7 +298,118 @@ run "contract_v1_14_templates" {
   }
 
   assert {
-    condition     = !strcontains(data.talos_machine_configuration.this.config_patches[1], "$patch: delete")
-    error_message = "v1.14 contract must not patch v1alpha1 nodeLabels (label lives in KubeNodeConfig)."
+    condition = alltrue([for d in ["kind: UnattendedInstallConfig", "kind: KubeletConfig", "kind: KubeNodeConfig", "kind: SysctlConfig"] :
+      strcontains(data.talos_machine_configuration.this.config_patches[0], d)
+    ])
+    error_message = "v1.14 contract must use the install/kubelet/node/sysctl documents."
   }
+  assert {
+    condition = alltrue([for f in ["\n  install:", "\n  kubelet:", "\n  nodeLabels:", "\n  sysctls:", "\n  registries:"] :
+      !strcontains(data.talos_machine_configuration.this.config_patches[0], f)
+    ])
+    error_message = "v1.14 contract must not patch the deprecated v1alpha1 machine fields (mutually exclusive with the documents)."
+  }
+  assert {
+    condition = (
+      strcontains(data.talos_machine_configuration.this.config_patches[1], "kind: KubeAPIServerConfig") &&
+      !strcontains(data.talos_machine_configuration.this.config_patches[1], "apiServer:") &&
+      !strcontains(data.talos_machine_configuration.this.config_patches[1], "allowSchedulingOnControlPlanes:")
+    )
+    error_message = "v1.14 contract must configure the API server via KubeAPIServerConfig."
+  }
+  assert {
+    condition     = strcontains(data.talos_machine_configuration.this.config_patches[1], "kind: KubeNodeConfig\nlabels:\n  node.kubernetes.io/exclude-from-external-load-balancers:\n    $patch: delete\ntaints:\n  node-role.kubernetes.io/control-plane:\n    $patch: delete")
+    error_message = "Scheduling on controlplanes must drop the default CP label and taint from KubeNodeConfig."
+  }
+  assert {
+    condition     = !strcontains(data.talos_machine_configuration.this.config_patches[0], "SecurityProfileConfig")
+    error_message = "workload_isolation = null must keep the Talos default (no SecurityProfileConfig patch)."
+  }
+}
+
+run "contract_v1_14_bootstrap_manifests" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.8"
+    bootstrap     = true
+  }
+
+  assert {
+    condition     = strcontains(data.talos_machine_configuration.this.config_patches[2], "kind: KubeExternalManifestConfig\nname: metrics-server") && !strcontains(data.talos_machine_configuration.this.config_patches[2], "extraManifests:")
+    error_message = "v1.14 bootstrap manifests must use KubeExternalManifestConfig."
+  }
+}
+
+run "contract_v1_14_oidc_keeps_flag_semantics" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.8"
+    cluster_config = merge(var.cluster_config, {
+      oidc = { issuer_url = "https://auth.example", client_id = "cl", username_claim = null, groups_claim = "groups", username_prefix = null, groups_prefix = null }
+    })
+  }
+
+  assert {
+    condition = (
+      local.kube_authentication.jwt[0].claimMappings.username.claim == "sub" &&
+      local.kube_authentication.jwt[0].claimMappings.username.prefix == "https://auth.example#" &&
+      local.kube_authentication.jwt[0].claimMappings.groups.prefix == "" &&
+      local.kube_authentication.jwt[0].issuer.audiences[0] == "cl"
+    )
+    error_message = "OIDC must map to structured authentication with the --oidc-* flag defaults (username claim sub, prefix '<issuer>#')."
+  }
+}
+
+run "contract_v1_14_oidc_no_prefix" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.8"
+    cluster_config = merge(var.cluster_config, {
+      oidc = { issuer_url = "https://auth.example", client_id = "cl", username_claim = "preferred_username", groups_claim = null, username_prefix = "-", groups_prefix = null }
+    })
+  }
+
+  assert {
+    condition     = local.kube_authentication.jwt[0].claimMappings.username.prefix == "" && !can(local.kube_authentication.jwt[0].claimMappings.groups)
+    error_message = "--oidc-username-prefix=- must map to an empty prefix; no groups mapping without groups_claim."
+  }
+}
+
+run "contract_v1_14_workload_isolation" {
+  command = plan
+
+  variables {
+    talos_version      = "v1.14.8"
+    workload_isolation = false
+  }
+
+  assert {
+    condition     = strcontains(data.talos_machine_configuration.this.config_patches[0], "kind: SecurityProfileConfig\nworkloadIsolation: false")
+    error_message = "workload_isolation must render SecurityProfileConfig."
+  }
+}
+
+run "rejects_workload_isolation_on_v1_12" {
+  command = plan
+
+  variables {
+    talos_version      = "v1.12.6"
+    workload_isolation = false
+  }
+
+  expect_failures = [data.talos_machine_configuration.this]
+}
+
+run "rejects_extra_mounts_on_v1_14" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.8"
+    extra_mounts  = [{ destination = "/var/mnt", source = "/var/mnt", type = "bind", options = ["bind", "rw"] }]
+  }
+
+  expect_failures = [data.talos_machine_configuration.this]
 }

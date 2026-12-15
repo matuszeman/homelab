@@ -20,24 +20,35 @@ all nodes run at least that version. Bumping it regenerates the config: review t
 The template set is the newest one at or below the contract (`null` = provider default, v1.14 with
 talos provider 0.12):
 
-| Contract | Templates         | Status                                                                                        |
-|----------|-------------------|-----------------------------------------------------------------------------------------------|
-| < v1.14  | `templates/v1.12` | In use (v1alpha1 fields)                                                                      |
-| ≥ v1.14  | `templates/v1.14` | **Draft.** Still patches v1alpha1 fields; must move to the v1.14 documents before use (below) |
+| Contract | Templates         | Status                                                   |
+|----------|-------------------|----------------------------------------------------------|
+| < v1.14  | `templates/v1.12` | v1alpha1 fields                                          |
+| ≥ v1.14  | `templates/v1.14` | v1.14 documents (deprecated v1alpha1 fields not patched) |
 
-The v1.14 contract generates typed documents instead of most v1alpha1 fields, so `templates/v1.14`
-needs rewriting before any cluster bumps to it:
+`templates/v1.14` maps the patches to documents (a deprecated field and its document are mutually
+exclusive):
 
-| v1alpha1 field patched today                  | v1.14 document                              |
-|-----------------------------------------------|---------------------------------------------|
-| `machine.install`                             | `UnattendedInstallConfig` (both = rejected) |
-| `machine.nodeLabels` / `nodeTaints`, CP label | `KubeNodeConfig` (`labels`, `taints`)       |
-| `machine.kubelet.*`                           | `KubeletConfig`                             |
+| v1alpha1 (`templates/v1.12`)                                          | v1.14 document (`templates/v1.14`)                                                  |
+|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| `machine.install`                                                     | `UnattendedInstallConfig` (CEL `disk.dev_path`)                                     |
+| `machine.sysctls`                                                     | `SysctlConfig`                                                                      |
+| `machine.kubelet.extraArgs`                                           | `KubeletConfig`                                                                     |
+| `machine.nodeLabels`/`nodeAnnotations`/`nodeTaints`, `kubelet.nodeIP` | `KubeNodeConfig`                                                                    |
+| `cluster.allowSchedulingOnControlPlanes`                              | `KubeNodeConfig`: CP taint and `exclude-from-external-load-balancers` label deleted |
+| `machine.registries.config.<host>.auth`/`.tls`                        | `RegistryAuthConfig`/`RegistryTLSConfig` (named by host)                            |
+| `cluster.apiServer.extraArgs`, `certSANs`                             | `KubeAPIServerConfig` (`certExtraSANs`)                                             |
+| `cluster.apiServer.extraArgs.oidc-*`                                  | `KubeAuthenticationConfig` (same username/group semantics)                          |
+| `cluster.extraManifests` (bootstrap)                                  | `KubeExternalManifestConfig`                                                        |
+| `machine.kubelet.extraMounts`                                         | None: `extra_mounts` is rejected on v1.14                                           |
+| `machine.network`, `machine.certSANs`, `cluster.etcd`                 | Unchanged (still v1alpha1)                                                          |
 
-Verify with a real render and `talosctl validate --mode cloud` (v1.14 client, nocloud). Full plan
-with the field-to-document mapping: `locations/hml/cl1-cluster/talos-config-v1.14.md` (gitops repo). The sanitizer
-(`sanitize.sh`) must also cover the new secret-bearing documents (`DiscoveryIdentityConfig`,
-`KubeAPIServerCAConfig`, ...) before sanitized configs get committed.
+Defaults that change with the v1.14 contract (not patched by the module): `/var` (EPHEMERAL) mounted
+`nosuid,nodev` (`VolumeConfig` `mount.secure`), weekly trim (`FilesystemTrimConfig`), workload isolation
+(`SecurityProfileConfig`, set with `workload_isolation`).
+
+`sanitize.sh` redacts the secret-bearing v1.14 documents (`DiscoveryIdentityConfig`, `Kube*CAConfig`,
+`KubeServiceAccountConfig`, `KubeEtcdEncryptionConfig`, `RegistryAuthConfig`, `RegistryTLSConfig`).
+Rollout plan: `locations/hml/cl1-cluster/talos-config-v1.14.md` (gitops repo).
 
 `machine_configuration_sanitized` is the same config with secrets redacted (see `sanitize.tf`).
 

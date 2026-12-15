@@ -22,11 +22,13 @@ data "talos_machine_configuration" "this" {
       node_annotations = var.node_annotations
       node_taints = var.node_taints
       extra_mounts = var.extra_mounts
+      workload_isolation = var.workload_isolation
     }),
     # controlplane
     var.machine_type != "controlplane" ? null : templatefile("${local.templates_dir}/controlplane.yaml", {
-      cluster_config = var.cluster_config
-      cert_sans      = var.cert_sans
+      cluster_config      = var.cluster_config
+      cert_sans           = var.cert_sans
+      kube_authentication = local.kube_authentication
       cni = {
         flannel_disabled    = var.cni.name != "flannel"
         kube_proxy_disabled = var.cni.kube_proxy_disabled
@@ -46,6 +48,14 @@ data "talos_machine_configuration" "this" {
     precondition {
       condition     = (var.cni.name == "flannel" && !var.cni.kube_proxy_disabled) || local.talos_version_1_14
       error_message = "Non-default cni (name != flannel or kube_proxy_disabled) requires talos_version >= v1.14 (KubeFlannelCNIConfig / KubeProxyConfig / KubeInlineManifestConfig documents)."
+    }
+    precondition {
+      condition     = !local.talos_contract_1_14 || length(var.extra_mounts) == 0
+      error_message = "extra_mounts (machine.kubelet.extraMounts) has no equivalent in the v1.14 KubeletConfig document. Use talos_version < v1.14 or drop extra_mounts."
+    }
+    precondition {
+      condition     = local.talos_contract_1_14 || var.workload_isolation == null
+      error_message = "workload_isolation (SecurityProfileConfig) requires talos_version >= v1.14."
     }
     precondition {
       condition     = length(local.cilium_reserved_values_set) == 0
@@ -71,5 +81,38 @@ locals {
 # Patch templates per Talos config contract (templates/<contract>/), the newest set <= talos_version.
 # null talos_version = provider default contract (v1.14 with talos provider 0.12).
 locals {
-  templates_dir = "${path.module}/templates/${var.talos_version == null || local.talos_version_1_14 ? "v1.14" : "v1.12"}"
+  talos_contract_1_14 = var.talos_version == null || local.talos_version_1_14
+  templates_dir       = "${path.module}/templates/${local.talos_contract_1_14 ? "v1.14" : "v1.12"}"
+}
+
+# v1.14 contract: OIDC as structured authentication (KubeAuthenticationConfig), keeping the
+# semantics of the previous kube-apiserver --oidc-* flags so usernames/groups (RBAC subjects) don't change.
+# https://kubernetes.io/docs/reference/access-authn-authz/authentication/#using-authentication-configuration
+locals {
+  oidc                = try(var.cluster_config.oidc, null)
+  oidc_username_claim = try(coalesce(local.oidc.username_claim, "sub"), null)
+  # --oidc-username-prefix: unset = "<issuer-url>#" unless the claim is email, "-" = no prefix
+  oidc_username_prefix = local.oidc == null ? null : (
+    local.oidc.username_prefix == "-" ? "" :
+    local.oidc.username_prefix != null ? local.oidc.username_prefix :
+    local.oidc_username_claim == "email" ? "" : "${local.oidc.issuer_url}#"
+  )
+
+  # KubeAuthenticationConfig.configuration is replaced as a whole: keep the v1.14 default anonymous access
+  kube_authentication = local.oidc == null ? null : {
+    anonymous = {
+      enabled    = true
+      conditions = [{ path = "/livez" }, { path = "/readyz" }, { path = "/healthz" }]
+    }
+    jwt = [{
+      issuer = {
+        url       = local.oidc.issuer_url
+        audiences = [local.oidc.client_id]
+      }
+      claimMappings = merge(
+        { username = { claim = local.oidc_username_claim, prefix = local.oidc_username_prefix } },
+        local.oidc.groups_claim == null ? {} : { groups = { claim = local.oidc.groups_claim, prefix = local.oidc.groups_prefix != null ? local.oidc.groups_prefix : "" } },
+      )
+    }]
+  }
 }

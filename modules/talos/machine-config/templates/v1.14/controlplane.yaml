@@ -1,38 +1,8 @@
 # Controlplane Talos cluster config patch
 cluster:
-  #clusterName: ${cluster_config.cluster_name}
-#  controlPlane:
-#    endpoint: https://${cluster_config.vip_dns} # Endpoint is the canonical controlplane endpoint, which can be an IP address or a DNS hostname.
-  allowSchedulingOnControlPlanes: ${cluster_config.allow_scheduling_on_control_planes}
   etcd:
     advertisedSubnets:
       - ${cluster_config.network.cidr}
-  apiServer:
-    extraArgs:
-      feature-gates: "UserNamespacesSupport=true"
-      #%{ if cluster_config.oidc != null }
-      oidc-issuer-url: "${cluster_config.oidc.issuer_url}"
-      oidc-client-id: "${cluster_config.oidc.client_id}"
-      #%{ if cluster_config.oidc.username_claim != null }
-      oidc-username-claim: "${cluster_config.oidc.username_claim}"
-      #%{ endif }
-      #%{ if cluster_config.oidc.groups_claim != null }
-      oidc-groups-claim: "${cluster_config.oidc.groups_claim}"
-      #%{ endif }
-      #%{ if cluster_config.oidc.username_prefix != null }
-      oidc-username-prefix: "${cluster_config.oidc.username_prefix}"
-      #%{ endif }
-      #%{ if cluster_config.oidc.groups_prefix != null }
-      oidc-groups-prefix: "${cluster_config.oidc.groups_prefix}"
-      #%{ endif }
-      #%{ endif }
-    certSANs:
-      - 127.0.0.1
-      - ${cluster_config.vip_dns}
-      - ${cluster_config.vip_ip}
-      #%{ for san in cert_sans }
-      - ${san}
-      #%{ endfor }
 machine:
   certSANs:
     - ${cluster_config.vip_dns}
@@ -40,7 +10,39 @@ machine:
     #%{ for san in cert_sans }
     - ${san}
     #%{ endfor }
-# TODO: v1.14 documents - allowSchedulingOnControlPlanes label/taint now live in KubeNodeConfig
+---
+# replaces cluster.apiServer
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+extraArgs:
+  feature-gates: "UserNamespacesSupport=true"
+certExtraSANs:
+  - 127.0.0.1
+  - ${cluster_config.vip_dns}
+  - ${cluster_config.vip_ip}
+  #%{ for san in cert_sans }
+  - ${san}
+  #%{ endfor }
+#%{ if kube_authentication != null }
+---
+# replaces cluster.apiServer.extraArgs.oidc-* (structured authentication, replaced as a whole on patch)
+apiVersion: v1alpha1
+kind: KubeAuthenticationConfig
+configuration:
+  ${indent(2, yamlencode(kube_authentication))}
+#%{ endif }
+#%{ if cluster_config.allow_scheduling_on_control_planes }
+---
+# replaces cluster.allowSchedulingOnControlPlanes
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+labels:
+  node.kubernetes.io/exclude-from-external-load-balancers:
+    $patch: delete
+taints:
+  node-role.kubernetes.io/control-plane:
+    $patch: delete
+#%{ endif }
 #%{ if cni.flannel_disabled }
 ---
 # https://docs.siderolabs.com/kubernetes-guides/cni/deploying-cilium

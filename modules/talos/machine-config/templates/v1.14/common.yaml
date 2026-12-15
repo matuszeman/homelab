@@ -22,52 +22,71 @@ machine:
           ip: ${cluster_config.vip_ip}
       #%{ endif }
       #%{ endfor }
-  install:
-    disk: ${install_disk}
-    image: ${install_image}
-  sysctls:
-    # feature-gate: UserNamespacesSupport=true
-    user.max_user_namespaces: "11255"
-  kubelet:
-    #registerWithFQDN: true
-    extraArgs:
-      rotate-server-certificates: ${cluster_config.metrics_server_enabled}
-    #%{ if length(extra_mounts) > 0 }
-    extraMounts:
-      #%{ for m in extra_mounts }
-      - destination: ${m.destination}
-        type: ${m.type}
-        source: ${m.source}
-        options:
-          #%{ for o in m.options }
-          - ${o}
-          #%{ endfor }
-      #%{ endfor }
-    #%{ endif }
-    nodeIP:
-      validSubnets:
-        - ${cluster_config.network.cidr}
-    extraConfig:
-      # https://docs.siderolabs.com/kubernetes-guides/advanced-guides/node-labels#apply-taints
-      registerWithTaints:
-      #%{ for k, v in node_taints }
-        - key: ${k}
-          value: ${split(":", v)[0]}
-          effect: ${split(":", v)[1]}
-      #%{ endfor }
-  nodeLabels:
-    #%{ for k, v in node_labels }
-    ${k}: ${v}
-    #%{ endfor }
-  nodeAnnotations:
-    #%{ for k, v in node_annotations }
-    ${k}: ${v}
-    #%{ endfor }
-  nodeTaints:
-    #%{ for k, v in node_taints }
-    ${k}: ${v}
-    #%{ endfor }
-  registries:
-    config:
-      ${indent(6, yamlencode(cluster_config.registries_config))}
-
+---
+# replaces machine.install
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: ${install_image}
+provisioning:
+  diskSelector:
+    match: disk.dev_path == "${install_disk}"
+  wipe: false
+---
+# replaces machine.sysctls
+apiVersion: v1alpha1
+kind: SysctlConfig
+params:
+  # feature-gate: UserNamespacesSupport=true
+  user.max_user_namespaces: "11255"
+---
+# replaces machine.kubelet
+apiVersion: v1alpha1
+kind: KubeletConfig
+extraArgs:
+  rotate-server-certificates: "${cluster_config.metrics_server_enabled}"
+---
+# replaces machine.nodeLabels / nodeAnnotations / nodeTaints, machine.kubelet.nodeIP / registerWithTaints
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP:
+  validSubnets:
+    - ${cluster_config.network.cidr}
+#%{ if length(node_labels) > 0 }
+labels:
+  ${indent(2, yamlencode(node_labels))}
+#%{ endif }
+#%{ if length(node_annotations) > 0 }
+annotations:
+  ${indent(2, yamlencode(node_annotations))}
+#%{ endif }
+#%{ if length(node_taints) > 0 }
+# value:effect
+taints:
+  ${indent(2, yamlencode(node_taints))}
+#%{ endif }
+#%{ for host, registry in cluster_config.registries_config }
+#%{ if try(registry.auth, null) != null }
+---
+# replaces machine.registries.config.<host>.auth
+apiVersion: v1alpha1
+kind: RegistryAuthConfig
+name: ${host}
+${yamlencode(registry.auth)}
+#%{ endif }
+#%{ if try(registry.tls, null) != null }
+---
+# replaces machine.registries.config.<host>.tls
+apiVersion: v1alpha1
+kind: RegistryTLSConfig
+name: ${host}
+${yamlencode(registry.tls)}
+#%{ endif }
+#%{ endfor }
+#%{ if workload_isolation != null }
+---
+# Talos default for the v1.14 contract: true. In-tree iSCSI volumes don't work with isolation.
+apiVersion: v1alpha1
+kind: SecurityProfileConfig
+workloadIsolation: ${workload_isolation}
+#%{ endif }
