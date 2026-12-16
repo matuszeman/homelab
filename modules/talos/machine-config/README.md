@@ -171,6 +171,19 @@ Move **one node per `terraform apply`**, no `-target`. Talos behaviour the proce
 5. Restart pods that kept their Cilium networking. Then remove what the chart doesn't own: the
    Cilium CRDs (created by the operator), the `cilium-secrets` namespace.
 
+Learned on a real run (flannel → Cilium, 3 control planes):
+
+- Pods using Services break as soon as kube-proxy is pruned, not only after their node reboots.
+  If the Terraform state backend runs in the cluster (e.g. behind its ingress), Terraform can't
+  apply between step 2 and the reboots: move one node to `cilium` right after step 2, the rest
+  after the reboots, and keep a `terraform state pull` copy.
+- The reboots recreate every pod on the new CNI; step 5 is usually empty.
+- `cilium-operator` tolerates every taint, so the scheduler keeps placing it on a node that is
+  shutting down: delete the failed pods afterwards (`--field-selector=status.phase=Failed`).
+- `upgrade-k8s` also applies pending updates of the other Talos-managed components (e.g. CoreDNS
+  after a Talos upgrade). Apply those before step 2 with `--manifests-no-prune`, so no rolling update
+  runs while new pods can't start.
+
 Fresh clusters need none of this: start with the final `cni` value.
 
 ### Not covered (yet)
