@@ -58,4 +58,6 @@ done
 
 sanitized="$(printf '%s' "$query" | jq -r '.config' | yq eval "$expr" -)"
 
-jq -n --arg sanitized "$sanitized" '{"sanitized": $sanitized}'
+# $(...) strips trailing newlines: add one back, so the last document keeps its final newline
+# (e.g. a trailing "manifest: |" block parses the same as everywhere else).
+jq -n --arg sanitized "$sanitized"$'\n' '{"sanitized": $sanitized}'
