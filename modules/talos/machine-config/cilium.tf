@@ -63,10 +63,13 @@ locals {
     }
   })
 
-  cilium_manifest = local.cilium_inline ? join("\n---\n", compact([
+  # Trailing whitespace stripped: a single trailing space makes YAML encoders (Talos provider, yq)
+  # write the whole manifest as one quoted string instead of a readable block. Only changes values
+  # with trailing blanks (e.g. "retry-timeout: " in hubble-relay-config), which parse the same.
+  cilium_manifest = local.cilium_inline ? replace(join("\n---\n", compact([
     local.cilium_namespace_manifest,
     data.helm_template.cilium[0].manifest,
-  ])) : null
+  ])), "/[ \t]+(\n|$)/", "$1") : null
 }
 
 data "helm_template" "cilium" {
