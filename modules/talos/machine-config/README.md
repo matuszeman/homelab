@@ -64,7 +64,7 @@ module "machine-config" {
     cilium = {
       version = "1.20.5"
       values  = [file("cilium-values.yaml")] # cluster choices only
-      # inline_manifest    = false            # cni none without Cilium (migration from flannel)
+      # inline_manifest    = false            # Cilium values without the manifest (prefer name = "none")
       # namespace          = "kube-system"
       # kubernetes_version = "1.35.3"         # helm template target, default var.kubernetes_version
     }
@@ -115,6 +115,52 @@ talosctl -n <cp-node> upgrade-k8s --to <current k8s version>
 ```
 
 Manual edits to Cilium objects are overwritten by the next `upgrade-k8s`.
+
+### Switching CNI: flannel ⇄ Cilium (existing cluster)
+
+Three `cni` values, the same for both directions:
+
+| Phase     | `cni`                                                         | Talos manages                                   |
+|-----------|---------------------------------------------------------------|-------------------------------------------------|
+| `flannel` | `{}` (default)                                                | flannel + kube-proxy                            |
+| `none`    | `{ name = "none", kube_proxy_disabled = true }`               | no CNI, kube-proxy off                          |
+| `cilium`  | `{ name = "cilium", kube_proxy_disabled = true, cilium = … }` | Cilium (inline manifest), no flannel/kube-proxy |
+
+Make the phase a per-node value in the root module (e.g. `cni_phase` in the node map) and move
+**one node per `terraform apply`**, no `-target`. Talos behaviour the procedure relies on:
+
+- A config change never deletes running manifests: moving a node to `none` keeps the current CNI
+  running, only Talos stops managing it. Safe and reboot-free on any number of nodes.
+- On a config change and on boot Talos **creates** missing manifest objects (e.g. flannel after a
+  move to `flannel`, Cilium after a move to `cilium`; the first moved control plane creates them).
+- `talosctl upgrade-k8s --to <current k8s>` re-applies the manifests in the config and **prunes**
+  objects Talos applied that are no longer in it (Talos ≥ 1.13). Don't run it while nodes are on
+  different phases.
+- `/etc/cni` is a tmpfs and Cilium's BPF state doesn't survive a reboot: a rolling reboot clears
+  the old CNI's config, interfaces and rules.
+- Cilium renames other CNI configs to `*.cilium_bak` (`cni.exclusive`): remove one CNI before the
+  other one comes back.
+
+**flannel → Cilium** (pod networking disrupted between steps 2 and 5):
+
+1. All nodes to `none` (one apply each). Flannel and kube-proxy keep running.
+2. Delete them: `kubectl -n kube-system delete ds kube-flannel kube-proxy` (plus `cm kube-flannel-cfg`
+   and their RBAC / service accounts). New pods can't start until step 3.
+3. All nodes to `cilium` (one apply each). The first one creates Cilium; `cilium status --wait`.
+4. Rolling reboot, one node at a time (`talosctl reboot --wait`, wait for `Ready` and the agent).
+5. Restart running pods without a CiliumEndpoint (they still use the old network).
+
+**Cilium → flannel** (pod networking disrupted between steps 2 and 5):
+
+1. All nodes to `none` (one apply each). Cilium keeps running.
+2. Remove Cilium: `talosctl -n <cp> upgrade-k8s --to <current k8s> --dry-run`, check it prunes only
+   the Cilium objects, then run it without `--dry-run`. New pods can't start until step 3.
+3. All nodes to `flannel` (one apply each). The first one creates flannel and kube-proxy.
+4. Rolling reboot, as above (clears `05-cilium.conflist`, `cilium_*` interfaces, BPF programs).
+5. Restart pods that kept their Cilium networking. Then remove what the chart doesn't own: the
+   Cilium CRDs (created by the operator), the `cilium-secrets` namespace.
+
+Fresh clusters need none of this: start with the final `cni` value.
 
 ### Not covered (yet)
 
