@@ -118,16 +118,27 @@ Manual edits to Cilium objects are overwritten by the next `upgrade-k8s`.
 
 ### Switching CNI: flannel ⇄ Cilium (existing cluster)
 
-Three `cni` values, the same for both directions:
+A node goes through three `cni.name` values, in either direction: `flannel` ⇄ `none` ⇄ `cilium`.
+`none` isn't migration-specific: it's also the setting for a CNI installed outside Talos.
 
-| Phase     | `cni`                                                         | Talos manages                                   |
-|-----------|---------------------------------------------------------------|-------------------------------------------------|
-| `flannel` | `{}` (default)                                                | flannel + kube-proxy                            |
-| `none`    | `{ name = "none", kube_proxy_disabled = true }`               | no CNI, kube-proxy off                          |
-| `cilium`  | `{ name = "cilium", kube_proxy_disabled = true, cilium = … }` | Cilium (inline manifest), no flannel/kube-proxy |
+| `cni.name` | Talos manages                                   |
+|------------|-------------------------------------------------|
+| `flannel`  | flannel + kube-proxy (default)                  |
+| `none`     | no CNI, kube-proxy off                          |
+| `cilium`   | Cilium (inline manifest), no flannel/kube-proxy |
 
-Make the phase a per-node value in the root module (e.g. `cni_phase` in the node map) and move
-**one node per `terraform apply`**, no `-target`. Talos behaviour the procedure relies on:
+Keep the CNI name per node in the root module and pass the cluster-wide Cilium settings to every
+node (they are only rendered for `cilium`):
+
+```hcl
+cni = {
+  name                = each.value.cni                # flannel | none | cilium
+  kube_proxy_disabled = each.value.cni != "flannel"
+  cilium              = local.cilium                  # { version, values }
+}
+```
+
+Move **one node per `terraform apply`**, no `-target`. Talos behaviour the procedure relies on:
 
 - A config change never deletes running manifests: moving a node to `none` keeps the current CNI
   running, only Talos stops managing it. Safe and reboot-free on any number of nodes.
@@ -135,7 +146,7 @@ Make the phase a per-node value in the root module (e.g. `cni_phase` in the node
   move to `flannel`, Cilium after a move to `cilium`; the first moved control plane creates them).
 - `talosctl upgrade-k8s --to <current k8s>` re-applies the manifests in the config and **prunes**
   objects Talos applied that are no longer in it (Talos ≥ 1.13). Don't run it while nodes are on
-  different phases.
+  different CNI names.
 - `/etc/cni` is a tmpfs and Cilium's BPF state doesn't survive a reboot: a rolling reboot clears
   the old CNI's config, interfaces and rules.
 - Cilium renames other CNI configs to `*.cilium_bak` (`cni.exclusive`): remove one CNI before the
