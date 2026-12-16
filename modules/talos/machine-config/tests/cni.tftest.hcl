@@ -413,3 +413,60 @@ run "rejects_extra_mounts_on_v1_14" {
 
   expect_failures = [data.talos_machine_configuration.this]
 }
+
+run "inline_manifests_readable_block" {
+  command = plan
+
+  variables {
+    talos_version    = "v1.14.8"
+    inline_manifests = { example = "apiVersion: v1 \nkind: ConfigMap\nmetadata:\n  name: example\t\n" }
+  }
+
+  assert {
+    condition = strcontains(data.talos_machine_configuration.this.config_patches[1],
+    "kind: KubeInlineManifestConfig\nname: example\nmanifest: |\n  apiVersion: v1\n  kind: ConfigMap\n  metadata:\n    name: example\n")
+    error_message = "Inline manifests must be indented YAML blocks without trailing whitespace."
+  }
+}
+
+run "inline_manifests_controlplane_only" {
+  command = plan
+
+  variables {
+    machine_type     = "worker"
+    talos_version    = "v1.14.8"
+    inline_manifests = { example = "apiVersion: v1\nkind: ConfigMap\n" }
+  }
+
+  assert {
+    condition     = alltrue([for p in data.talos_machine_configuration.this.config_patches : !strcontains(p, "KubeInlineManifestConfig")])
+    error_message = "Inline manifests are controlplane only."
+  }
+}
+
+run "rejects_inline_manifests_on_v1_12" {
+  command = plan
+
+  variables {
+    talos_version    = "v1.12.6"
+    inline_manifests = { example = "apiVersion: v1\nkind: ConfigMap\n" }
+  }
+
+  expect_failures = [data.talos_machine_configuration.this]
+}
+
+run "rejects_inline_manifest_named_cilium" {
+  command = plan
+
+  variables {
+    talos_version = "v1.14.8"
+    cni = {
+      name                = "cilium"
+      kube_proxy_disabled = true
+      cilium              = var.cilium
+    }
+    inline_manifests = { cilium = "apiVersion: v1\nkind: ConfigMap\n" }
+  }
+
+  expect_failures = [data.talos_machine_configuration.this]
+}

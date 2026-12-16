@@ -52,6 +52,25 @@ Rollout plan: `locations/hml/cl1-cluster/talos-config-v1.14.md` (gitops repo).
 
 `machine_configuration_sanitized` is the same config with secrets redacted (see `sanitize.tf`).
 
+## Inline manifests
+
+Talos `KubeInlineManifestConfig` documents (`talos_version` ≥ v1.14), controlplane nodes only:
+
+```hcl
+inline_manifests = {
+  my-config = file("my-config.yaml")   # name => manifest YAML (multi-document is fine)
+}
+```
+
+Every inline manifest, including the Cilium CNI one (name `cilium`, reserved), is rendered the same
+way: as a readable YAML block (`manifest: |`), with trailing whitespace stripped. A single trailing
+space would make the YAML encoders (Talos provider, yq) write the whole manifest as one quoted
+`"...\n..."` string. Values that end in blanks (e.g. `key: `) parse the same without them.
+
+Talos only creates missing objects from inline manifests; sync changes with
+`talosctl upgrade-k8s --to <current k8s version>` (see [Day-2 operations](#day-2-operations)).
+Pass the same `inline_manifests` to every controlplane node.
+
 ## CNI
 
 ```hcl

@@ -35,10 +35,10 @@ data "talos_machine_configuration" "this" {
       cluster_config      = var.cluster_config
       cert_sans           = var.cert_sans
       kube_authentication = local.kube_authentication
+      inline_manifests    = local.inline_manifests
       cni = {
         flannel_disabled    = var.cni.name != "flannel"
         kube_proxy_disabled = var.cni.kube_proxy_disabled
-        inline_manifest     = local.cilium_manifest
       }
     }),
     # bootstrap controlplane
@@ -64,6 +64,14 @@ data "talos_machine_configuration" "this" {
       error_message = "workload_isolation (SecurityProfileConfig) requires talos_version >= v1.14."
     }
     precondition {
+      condition     = length(var.inline_manifests) == 0 || local.talos_contract_1_14
+      error_message = "inline_manifests (KubeInlineManifestConfig) requires talos_version >= v1.14."
+    }
+    precondition {
+      condition     = !local.cilium_inline || !contains(keys(var.inline_manifests), "cilium")
+      error_message = "inline_manifests: name \"cilium\" is used by the Cilium CNI manifest."
+    }
+    precondition {
       condition     = length(local.cilium_reserved_values_set) == 0
       error_message = "cni.cilium.values must not set Talos required values (set by the module): ${join(", ", local.cilium_reserved_values_set)}."
     }
@@ -82,6 +90,17 @@ locals {
   # [major, minor] of var.talos_version, e.g. v1.14.1
   talos_version_parts = var.talos_version == null ? null : [for p in regex("^v?(\\d+)\\.(\\d+)", var.talos_version) : tonumber(p)]
   talos_version_1_14  = try(local.talos_version_parts[0] > 1 || local.talos_version_parts[1] >= 14, false)
+}
+
+# All inline manifests (user + Cilium CNI), name => manifest. Trailing whitespace stripped: a single
+# trailing space makes YAML encoders (Talos provider, yq) write the whole manifest as one quoted
+# string instead of a readable block. It only changes values ending in blanks (e.g. "key: "), which
+# parse the same.
+locals {
+  inline_manifests = {
+    for name, manifest in merge(var.inline_manifests, local.cilium_inline ? { cilium = local.cilium_manifest } : {}) :
+    name => replace(manifest, "/[ \t]+(\n|$)/", "$1")
+  }
 }
 
 # Patch templates per Talos config contract (templates/<contract>/), the newest set <= talos_version.

@@ -77,6 +77,16 @@ variable "extra_mounts" {
   }))
   default = []
 }
+
+# Talos inline manifests (KubeInlineManifestConfig, talos_version >= v1.14), name => manifest YAML.
+# Controlplane only, the same on every controlplane node. Rendered as readable YAML blocks.
+# Talos only creates missing resources, sync changes with: talosctl upgrade-k8s --to <current version>
+variable "inline_manifests" {
+  type        = map(string)
+  default     = {}
+  description = "Talos inline manifests (name => manifest YAML), controlplane only"
+}
+
 variable "extra_config_patches" {
   type        = list(string)
   default     = []

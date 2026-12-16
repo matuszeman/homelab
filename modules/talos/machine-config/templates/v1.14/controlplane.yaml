@@ -56,12 +56,12 @@ apiVersion: v1alpha1
 kind: KubeProxyConfig
 enabled: false
 #%{ endif }
-#%{ if cni.inline_manifest != null }
+#%{ for name, manifest in inline_manifests }
 ---
 # Talos only creates missing resources, sync changes with: talosctl upgrade-k8s --to <current version>
 apiVersion: v1alpha1
 kind: KubeInlineManifestConfig
-name: cilium
+name: ${name}
 manifest: |
-  ${indent(2, cni.inline_manifest)}
-#%{ endif }
+  ${indent(2, manifest)}
+#%{ endfor }
