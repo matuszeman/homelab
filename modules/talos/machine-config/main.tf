@@ -1,5 +1,11 @@
-resource "terraform_data" "machine_configuration" {
-  input = nonsensitive(data.talos_machine_configuration.this.machine_configuration)
+# Used to keep a nonsensitive copy of the full config (secrets printed in every plan).
+# The reviewable diff is the sanitized config (sanitize.tf). Forget it without a destroy
+# plan, which would print the old value once more.
+removed {
+  from = terraform_data.machine_configuration
+  lifecycle {
+    destroy = false
+  }
 }
 
 data "talos_machine_configuration" "this" {

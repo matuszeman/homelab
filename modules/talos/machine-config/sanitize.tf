@@ -1,7 +1,7 @@
 # Sanitized rendering of the machine configuration.
 #
-# The full config (terraform_data.machine_configuration.output) is applied to
-# nodes as-is. This produces an identical structure with secret material
+# The full config (data.talos_machine_configuration.this, sensitive) is applied
+# to nodes as-is. This produces an identical structure with secret material
 # redacted so it can be written to files and committed/diffed.
 #
 # The rendered config is a multi-document YAML stream (machine/cluster config
@@ -14,7 +14,7 @@
 data "external" "sanitized" {
   program = ["bash", "${path.module}/sanitize.sh"]
   query = {
-    config = terraform_data.machine_configuration.output
+    config = data.talos_machine_configuration.this.machine_configuration
   }
 }
 
