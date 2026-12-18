@@ -19,6 +19,10 @@ spec:
   sourceNamespaces:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- with .Values.defaultProject.destinationServiceAccounts }}
+  destinationServiceAccounts:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   sourceRepos: ["*"]
   destinations:
     - namespace: "*"

@@ -32417,7 +32417,7 @@ renders default manifests:
         app.kubernetes.io/name: argocd-default-project
         app.kubernetes.io/part-of: argocd
         app.kubernetes.io/version: ""
-        helm.sh/chart: app-1.1.0
+        helm.sh/chart: app-1.2.0
       name: default
       namespace: NAMESPACE
     spec:

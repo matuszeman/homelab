@@ -20,6 +20,17 @@ defaultProject:
   sourceNamespaces: [platform-apps]
 ```
 
+With sync impersonation on (`configs.cm."application.sync.impersonation.enabled"`), every project needs a
+ServiceAccount for its destinations, including `default`:
+
+```yaml
+defaultProject:
+  destinationServiceAccounts:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+      defaultServiceAccount: platform-apps:argocd-deployer
+```
+
 ## Upgrading ArgoCD
 
 Upstream upgrade reference:

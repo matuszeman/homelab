@@ -28,6 +28,12 @@ defaultProject:
   # anyone allowed to create an Application in any namespace could use it.
   sourceNamespaces: []
   #  - platform-apps
+  # ServiceAccounts its apps are deployed with when sync impersonation is on
+  # (configs.cm."application.sync.impersonation.enabled"). With it on, an app without a match fails to sync.
+  destinationServiceAccounts: []
+  #  - server: https://kubernetes.default.svc
+  #    namespace: "*"
+  #    defaultServiceAccount: platform-apps:argocd-deployer   # <namespace>:<name>
 
 config:
   appName: argocd
