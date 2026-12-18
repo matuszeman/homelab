@@ -10,6 +10,16 @@ together with the `idp-app` config and gateway subcharts.
 The `argo-cd` subchart version is kept in sync with
 `kube/apps/argocd/terraform/deploy-bootstrap/variables.tf` — update both together.
 
+## Project `default`
+
+ArgoCD's built-in project `default` may deploy anything anywhere. The chart manages it, so that changes made in
+the UI or CLI don't stay. Only apps in ArgoCD's own namespace may use it, unless listed:
+
+```yaml
+defaultProject:
+  sourceNamespaces: [platform-apps]
+```
+
 ## Upgrading ArgoCD
 
 Upstream upgrade reference:

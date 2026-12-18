@@ -32403,3 +32403,29 @@ renders default manifests:
       selector:
         app.kubernetes.io/instance: RELEASE-NAME
         app.kubernetes.io/name: argocd-redis
+  52: |
+    apiVersion: argoproj.io/v1alpha1
+    kind: AppProject
+    metadata:
+      annotations:
+        argocd.argoproj.io/sync-options: Prune=false,Delete=false
+        helm.sh/resource-policy: keep
+      labels:
+        app.kubernetes.io/component: default-project
+        app.kubernetes.io/instance: RELEASE-NAME
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: argocd-default-project
+        app.kubernetes.io/part-of: argocd
+        app.kubernetes.io/version: ""
+        helm.sh/chart: app-1.1.0
+      name: default
+      namespace: NAMESPACE
+    spec:
+      clusterResourceWhitelist:
+        - group: '*'
+          kind: '*'
+      destinations:
+        - namespace: '*'
+          server: '*'
+      sourceRepos:
+        - '*'

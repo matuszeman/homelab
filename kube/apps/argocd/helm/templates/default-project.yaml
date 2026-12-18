@@ -1,0 +1,28 @@
+{{- /*
+ArgoCD's built-in project "default". ArgoCD creates it at start if missing, with the same spec but without
+sourceNamespaces. Managed here so that a change made in the UI or CLI doesn't stay.
+*/}}
+{{- $ctx := set (mustDeepCopy .) "Values" .Values.app }}
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+  namespace: {{ include "argo-cd.namespace" $ctx }}
+  labels:
+    {{- include "argo-cd.labels" (dict "context" $ctx "component" "default-project" "name" "default-project") | nindent 4 }}
+  annotations:
+    # ArgoCD needs it: never delete it, also if this template is removed
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    helm.sh/resource-policy: keep
+spec:
+  {{- with .Values.defaultProject.sourceNamespaces }}
+  sourceNamespaces:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  sourceRepos: ["*"]
+  destinations:
+    - namespace: "*"
+      server: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

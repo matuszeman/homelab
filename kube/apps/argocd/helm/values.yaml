@@ -20,6 +20,15 @@ app:
       # use gateway idp-app for ingress/http-route configuration
       enabled: false
 
+# ArgoCD's built-in project "default" (templates/default-project.yaml). It may deploy anything to any
+# namespace and cluster, so keep its users few.
+defaultProject:
+  # Namespaces whose Applications may use it, besides ArgoCD's own namespace (always allowed).
+  # Empty: only ArgoCD's namespace, as when ArgoCD creates it. Never "*" while application.namespaces is "*":
+  # anyone allowed to create an Application in any namespace could use it.
+  sourceNamespaces: []
+  #  - platform-apps
+
 config:
   appName: argocd
   appVersion: "v3.3.0"
