@@ -3,7 +3,7 @@ renders:
     raw: |2
 
 
-      RELEASE-NAME with docker.io/traefik:v3.7.12 has been deployed successfully on NAMESPACE namespace!
+      RELEASE-NAME with docker.io/traefik:v3.8.2 has been deployed successfully on NAMESPACE namespace!
   2: |
     apiVersion: apps/v1
     kind: Deployment
@@ -13,7 +13,8 @@ renders:
         app.kubernetes.io/instance: RELEASE-NAME-NAMESPACE
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: app
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
       name: RELEASE-NAME-app
       namespace: NAMESPACE
     spec:
@@ -38,7 +39,7 @@ renders:
             app.kubernetes.io/instance: RELEASE-NAME-NAMESPACE
             app.kubernetes.io/managed-by: Helm
             app.kubernetes.io/name: app
-            helm.sh/chart: app-41.4.0
+            app.kubernetes.io/version: v3.8.2
         spec:
           automountServiceAccountToken: true
           containers:
@@ -58,7 +59,9 @@ renders:
                 - --providers.kubernetesingress
                 - --providers.kubernetesingress.allowEmptyServices=true
                 - --providers.kubernetesingress.ingressendpoint.publishedservice=NAMESPACE/RELEASE-NAME-app
+                - --entryPoints.web.transport.lifeCycle.requestAcceptGraceTimeout=5s
                 - --entryPoints.websecure.http.tls=true
+                - --entryPoints.websecure.transport.lifeCycle.requestAcceptGraceTimeout=5s
                 - --log.format=common
                 - --log.noColor=true
                 - --log.level=INFO
@@ -86,7 +89,7 @@ renders:
                       fieldPath: metadata.namespace
                 - name: USER
                   value: traefik
-              image: docker.io/traefik:v3.7.12
+              image: docker.io/traefik:v3.8.2
               imagePullPolicy: IfNotPresent
               lifecycle: null
               livenessProbe:
@@ -159,7 +162,8 @@ renders:
         app.kubernetes.io/instance: RELEASE-NAME-NAMESPACE
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: app
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
       name: RELEASE-NAME-app
     spec:
       controller: traefik.io/ingress-controller
@@ -171,7 +175,8 @@ renders:
         app.kubernetes.io/instance: RELEASE-NAME-NAMESPACE
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: app
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
       name: RELEASE-NAME-app-NAMESPACE
     rules:
       - apiGroups:
@@ -191,12 +196,6 @@ renders:
         verbs:
           - list
           - watch
-      - apiGroups:
-          - ""
-        resources:
-          - pods
-        verbs:
-          - get
       - apiGroups:
           - ""
         resources:
@@ -254,7 +253,8 @@ renders:
         app.kubernetes.io/instance: RELEASE-NAME-NAMESPACE
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: app
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
       name: RELEASE-NAME-app-NAMESPACE
     roleRef:
       apiGroup: rbac.authorization.k8s.io
@@ -265,6 +265,45 @@ renders:
         name: RELEASE-NAME-app
         namespace: NAMESPACE
   6: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      labels:
+        app.kubernetes.io/instance: RELEASE-NAME-NAMESPACE
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: app
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
+      name: RELEASE-NAME-app
+      namespace: NAMESPACE
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - pods
+        verbs:
+          - get
+  7: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      labels:
+        app.kubernetes.io/instance: RELEASE-NAME-NAMESPACE
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: app
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
+      name: RELEASE-NAME-app
+      namespace: NAMESPACE
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: RELEASE-NAME-app
+    subjects:
+      - kind: ServiceAccount
+        name: RELEASE-NAME-app
+        namespace: NAMESPACE
+  8: |
     apiVersion: v1
     automountServiceAccountToken: false
     kind: ServiceAccount
@@ -274,10 +313,11 @@ renders:
         app.kubernetes.io/instance: RELEASE-NAME-NAMESPACE
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: app
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
       name: RELEASE-NAME-app
       namespace: NAMESPACE
-  7: |
+  9: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -286,7 +326,8 @@ renders:
         app.kubernetes.io/instance: RELEASE-NAME-NAMESPACE
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: app
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
       name: RELEASE-NAME-app
       namespace: NAMESPACE
     spec:

@@ -3,11 +3,10 @@ renders:
     raw: |2
 
 
-      RELEASE-NAME with docker.io/traefik:v3.7.12 has been deployed successfully on NAMESPACE namespace!
+      RELEASE-NAME with docker.io/traefik:v3.8.2 has been deployed successfully on NAMESPACE namespace!
 
-      ⚠️ DEPRECATION WARNING: Gateway API CRDs will no longer be shipped with this chart in a future major version.
-      You will need to install them yourself before deploying Traefik v3.7:
-        kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml
+      ℹ️ Gateway API CRDs are not shipped with this chart. Install or update them before deploying Traefik:
+        kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
   2: |
     apiVersion: apps/v1
     kind: Deployment
@@ -17,7 +16,8 @@ renders:
         app.kubernetes.io/instance: traefik-public
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: traefik
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
         traefik.io/controller: traefik-public
       name: traefik-public
       namespace: NAMESPACE
@@ -43,7 +43,7 @@ renders:
             app.kubernetes.io/instance: traefik-public
             app.kubernetes.io/managed-by: Helm
             app.kubernetes.io/name: traefik
-            helm.sh/chart: app-41.4.0
+            app.kubernetes.io/version: v3.8.2
             traefik.io/controller: traefik-public
         spec:
           automountServiceAccountToken: true
@@ -71,8 +71,10 @@ renders:
                 - --providers.kubernetesgateway
                 - --providers.kubernetesgateway.statusaddress.service.name=traefik-public
                 - --providers.kubernetesgateway.statusaddress.service.namespace=NAMESPACE
-                - --providers.kubernetesgateway.labelSelector=traefik.io/controller=traefik-public
+                - --providers.kubernetesgateway.gatewayClass=traefik-public
+                - --entryPoints.web.transport.lifeCycle.requestAcceptGraceTimeout=5s
                 - --entryPoints.websecure.http.tls=true
+                - --entryPoints.websecure.transport.lifeCycle.requestAcceptGraceTimeout=5s
                 - --log.level=INFO
               env:
                 - name: POD_NAME
@@ -85,7 +87,7 @@ renders:
                       fieldPath: metadata.namespace
                 - name: USER
                   value: traefik
-              image: docker.io/traefik:v3.7.12
+              image: docker.io/traefik:v3.8.2
               imagePullPolicy: IfNotPresent
               lifecycle: null
               livenessProbe:
@@ -156,7 +158,8 @@ renders:
         app.kubernetes.io/instance: traefik-public
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: traefik
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
         traefik.io/controller: traefik-public
       name: traefik
     spec:
@@ -171,7 +174,8 @@ renders:
         app.kubernetes.io/instance: traefik-public
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: traefik
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
         traefik.io/controller: traefik-public
       name: traefik-public
     spec:
@@ -184,7 +188,8 @@ renders:
         app.kubernetes.io/instance: traefik-public
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: traefik
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
         traefik.io/controller: traefik-public
       name: traefik-public-NAMESPACE
     rules:
@@ -205,12 +210,6 @@ renders:
         verbs:
           - list
           - watch
-      - apiGroups:
-          - ""
-        resources:
-          - pods
-        verbs:
-          - get
       - apiGroups:
           - ""
         resources:
@@ -261,6 +260,13 @@ renders:
           - list
           - watch
       - apiGroups:
+          - certificates.k8s.io
+        resources:
+          - clustertrustbundles
+        verbs:
+          - list
+          - watch
+      - apiGroups:
           - ""
         resources:
           - namespaces
@@ -275,6 +281,7 @@ renders:
           - gateways
           - grpcroutes
           - httproutes
+          - listenersets
           - referencegrants
           - tcproutes
           - tlsroutes
@@ -290,6 +297,7 @@ renders:
           - gateways/status
           - grpcroutes/status
           - httproutes/status
+          - listenersets/status
           - tcproutes/status
           - tlsroutes/status
         verbs:
@@ -302,7 +310,8 @@ renders:
         app.kubernetes.io/instance: traefik-public
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: traefik
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
         traefik.io/controller: traefik-public
       name: traefik-public-NAMESPACE
     roleRef:
@@ -314,6 +323,47 @@ renders:
         name: traefik-public
         namespace: NAMESPACE
   7: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      labels:
+        app.kubernetes.io/instance: traefik-public
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: traefik
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
+        traefik.io/controller: traefik-public
+      name: traefik-public
+      namespace: NAMESPACE
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - pods
+        verbs:
+          - get
+  8: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      labels:
+        app.kubernetes.io/instance: traefik-public
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: traefik
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
+        traefik.io/controller: traefik-public
+      name: traefik-public
+      namespace: NAMESPACE
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: traefik-public
+    subjects:
+      - kind: ServiceAccount
+        name: traefik-public
+        namespace: NAMESPACE
+  9: |
     apiVersion: v1
     automountServiceAccountToken: false
     kind: ServiceAccount
@@ -323,11 +373,12 @@ renders:
         app.kubernetes.io/instance: traefik-public
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: traefik
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
         traefik.io/controller: traefik-public
       name: traefik-public
       namespace: NAMESPACE
-  8: |
+  10: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -336,7 +387,8 @@ renders:
         app.kubernetes.io/instance: traefik-public
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: traefik
-        helm.sh/chart: app-41.4.0
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
         traefik.io/controller: traefik-public
       name: traefik-public
       namespace: NAMESPACE
