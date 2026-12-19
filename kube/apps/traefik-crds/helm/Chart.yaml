@@ -1,9 +1,6 @@
 apiVersion: v2
-name: app
+name: traefik-crds
+description: Traefik CRDs (traefik.io), copied from the traefik chart
 type: application
-version: 1.0.0
-dependencies:
-  - name: traefik-crds
-    alias: app
-    version: 1.18.0
-    repository: https://traefik.github.io/charts
+version: 43.3.1 # = traefik chart version the CRDs are copied from
+appVersion: v3.8.2 # Traefik version of traefik chart 43.3.1
