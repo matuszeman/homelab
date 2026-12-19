@@ -24,4 +24,4 @@ app:
       labelSelector: "traefik.io/controller=traefik-public"
     kubernetesGateway:
       enabled: true
-      labelSelector: "traefik.io/controller=traefik-public"
+      gatewayClass: traefik-public
