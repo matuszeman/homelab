@@ -1,6 +1,0 @@
-dependencies:
-- name: traefik-crds
-  repository: https://traefik.github.io/charts
-  version: 1.18.0
-digest: sha256:f97824e89eaa6016cc8d5c6906f15abe3d7b98c3f74289c74afd2fb1ab5c5ef8
-generated: "2026-09-11T00:34:29.906496+02:00"

@@ -18,5 +18,6 @@ Deploy with server-side apply (the CRDs are too big for client-side apply). Dele
 2. Compare the served and storage versions of the new manifest with the cluster's CRDs
    (`kubectl get crd <name> -o jsonpath='{.spec.versions}'`, `.status.storedVersions`).
 3. Replace `helm/templates/standard-install.yaml` with the release's `standard-install.yaml`, check it has no `{{`
-   (Helm would evaluate it), set `appVersion` and bump `version` in `helm/Chart.yaml`.
+   (Helm would evaluate it). In `helm/Chart.yaml` set `version` and `appVersion` to the bundle version (the chart only
+   holds the copied manifest, its version says which).
 4. `helm lint helm && helm template helm`
