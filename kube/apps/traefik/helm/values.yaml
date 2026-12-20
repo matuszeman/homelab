@@ -38,7 +38,7 @@ app:
       crossProviderNamespaces: [""]
       # Only TLSOption / TLSStore named `default` from this namespace may set the instance-wide TLS defaults (an
       # object named `default` in any namespace would otherwise do it): set per instance to the release namespace,
-      # literal (not templated by the chart), e.g. defaultTLSResourcesNamespace: gateway-sys.
+      # literal (not templated by the chart): the namespace the instance is installed in.
       # defaultTLSResourcesNamespace: ""
     # Security headers middleware on every websecure router (ports.websecure.http.middlewares below), in the file
     # provider: platform-owned (the instance's own ConfigMap, no project can change it), its name
