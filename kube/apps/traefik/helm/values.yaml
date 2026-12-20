@@ -3,6 +3,9 @@
 app:
   global:
     checkNewVersion: false
+    # All entrypoints: delete request headers whose name aliases another (X_Auth_User for X-Auth-User), backends
+    # deriving names from headers (CGI, PHP, ...) would read them as the header Traefik / forwardAuth sets.
+    aliasHeadersStrategy: delete
   experimental:
     # -- Defines whether all plugins must be loaded successfully for Traefik to start
     abortOnPluginFailure: true
@@ -11,3 +14,45 @@ app:
   service:
     spec:
       externalTrafficPolicy: Local
+  # --- Hardening defaults ---
+  api:
+    # Never the unauthenticated API/dashboard on the `traefik` entrypoint (:8080, reachable by every pod): it shows
+    # the whole routing config. Dashboard: kubectl port-forward, or a route to api@internal behind authentication.
+    insecure: false
+  providers:
+    kubernetesCRD:
+      # Collision-safe names for routers / middlewares / services from IngressRoute etc. (names change vs. legacy).
+      safeNaming: true
+    # HSTS middleware, a file provider: its name (hsts@file) doesn't depend on the CRD provider's naming or labels.
+    file:
+      enabled: true
+      content:
+        http:
+          middlewares:
+            hsts:
+              headers:
+                # 1 year, only the host itself: no includeSubDomains / preload (hard to undo, would force HTTPS on
+                # every subdomain for a year).
+                stsSeconds: 31536000
+  ports:
+    web:
+      http:
+        # Percent-encoded characters in the request path (https://doc.traefik.io/traefik/v3.8/security/request-path/),
+        # all options explicit. Blocked: only those no legitimate URL uses. Allowed (Traefik's default): they're data in
+        # a path segment for real APIs (e.g. %2F in ArgoCD's repository API, GitLab project paths), blocking them
+        # breaks those. Path-based access rules (forwardAuth on a path): tighten per route (EncodedCharacters
+        # middleware), a backend decoding them could see another path than Traefik matched ("split view").
+        encodedCharacters: &encodedCharacters
+          allowEncodedNullCharacter: false # %00
+          allowEncodedBackSlash: false # %5C
+          allowEncodedSemicolon: true # %3B
+          allowEncodedSlash: true # %2F
+          allowEncodedPercent: true # %25
+          allowEncodedQuestionMark: true # %3F
+          allowEncodedHash: true # %23
+    websecure:
+      http:
+        encodedCharacters: *encodedCharacters
+        # Before every router's own middlewares on websecure (Gateway API routes and IngressRoutes).
+        middlewares:
+          - hsts@file
