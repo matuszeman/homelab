@@ -1,6 +1,10 @@
 # https://artifacthub.io/packages/helm/traefik/traefik/
 # https://github.com/traefik/traefik-helm-chart/blob/master/traefik/values.yaml
 app:
+  core:
+    # Reject an invalid ServersTransport (cipher suites, TLS versions) instead of silently correcting it (recommended
+    # since Traefik 3.8.2): a typo must not weaken TLS to the backends unnoticed.
+    strictHTTPServersTransport: true
   global:
     checkNewVersion: false
     # All entrypoints: delete request headers whose name aliases another (X_Auth_User for X-Auth-User), backends
@@ -23,17 +27,40 @@ app:
     kubernetesCRD:
       # Collision-safe names for routers / middlewares / services from IngressRoute etc. (names change vs. legacy).
       safeNaming: true
-    # HSTS middleware, a file provider: its name (hsts@file) doesn't depend on the CRD provider's naming or labels.
+      # IngressRoutes & co. may only reference Services / Middlewares / TLSOptions in their own namespace (Traefik's
+      # default, explicit): no route of one namespace can use another namespace's backends or auth middlewares.
+      allowCrossNamespace: false
+      # No ExternalName Services as backends (default, explicit): they'd let a route proxy to any DNS name, past the
+      # network policies.
+      allowExternalNameServices: false
+      # No references from IngressRoutes to other providers' objects (e.g. Traefik internals, file / Gateway API
+      # objects), [""] = reject from every namespace (Traefik 3.8.1+).
+      crossProviderNamespaces: [""]
+      # Only TLSOption / TLSStore named `default` from this namespace may set the instance-wide TLS defaults (an
+      # object named `default` in any namespace would otherwise do it): set per instance to the release namespace,
+      # literal (not templated by the chart), e.g. defaultTLSResourcesNamespace: gateway-sys.
+      # defaultTLSResourcesNamespace: ""
+    # Security headers middleware on every websecure router (ports.websecure.http.middlewares below), in the file
+    # provider: platform-owned (the instance's own ConfigMap, no project can change it), its name
+    # (security-headers@file) doesn't depend on the CRD provider's naming or labels.
     file:
       enabled: true
       content:
         http:
           middlewares:
-            hsts:
+            security-headers:
               headers:
-                # 1 year, only the host itself: no includeSubDomains / preload (hard to undo, would force HTTPS on
-                # every subdomain for a year).
+                # HSTS 1 year, only the host itself: no includeSubDomains / preload (hard to undo, would force HTTPS
+                # on every subdomain for a year).
                 stsSeconds: 31536000
+                # X-Content-Type-Options: nosniff, browsers don't guess a content type (e.g. an upload served as
+                # text/plain run as script).
+                contentTypeNosniff: true
+                # Full URL only to the same origin, only the origin to others, nothing on HTTPS -> HTTP: no paths or
+                # query strings (tokens, IDs) leak to other sites.
+                referrerPolicy: strict-origin-when-cross-origin
+                # Not by default: X-Frame-Options / CSP frame-ancestors (breaks embedding, e.g. Home Assistant
+                # panels, Grafana), Content-Security-Policy (per app): set per route if needed.
   ports:
     web:
       http:
@@ -55,4 +82,4 @@ app:
         encodedCharacters: *encodedCharacters
         # Before every router's own middlewares on websecure (Gateway API routes and IngressRoutes).
         middlewares:
-          - hsts@file
+          - security-headers@file

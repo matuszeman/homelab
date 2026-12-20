@@ -53,10 +53,12 @@ renders:
                 - --api.dashboard=true
                 - --api.insecure=false
                 - --ping=true
+                - --core.strictHTTPServersTransport=true
                 - --metrics.prometheus=true
                 - --metrics.prometheus.entrypoint=metrics
                 - --experimental.abortonpluginfailure=true
                 - --providers.kubernetescrd
+                - --providers.kubernetescrd.crossProviderNamespaces=
                 - --providers.kubernetescrd.safeNaming=true
                 - --providers.kubernetescrd.allowEmptyServices=true
                 - --providers.kubernetesingress
@@ -79,7 +81,7 @@ renders:
                 - --entryPoints.websecure.http.encodedCharacters.allowEncodedQuestionMark=true
                 - --entryPoints.websecure.http.encodedCharacters.allowEncodedSemicolon=true
                 - --entryPoints.websecure.http.encodedCharacters.allowEncodedSlash=true
-                - --entryPoints.websecure.http.middlewares=hsts@file
+                - --entryPoints.websecure.http.middlewares=security-headers@file
                 - --entryPoints.websecure.http.tls=true
                 - --entryPoints.websecure.transport.lifeCycle.requestAcceptGraceTimeout=5s
                 - --log.format=common
@@ -198,8 +200,10 @@ renders:
       config.yml: |-
         http:
           middlewares:
-            hsts:
+            security-headers:
               headers:
+                contentTypeNosniff: true
+                referrerPolicy: strict-origin-when-cross-origin
                 stsSeconds: 31536000
     kind: ConfigMap
     metadata:
