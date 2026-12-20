@@ -50,18 +50,23 @@ renders:
           containers:
             - args:
                 - --global.checkNewVersion=false
+                - --global.aliasHeadersStrategy=delete
                 - --entryPoints.metrics.address=:9100/tcp
                 - --entryPoints.traefik.address=:8080/tcp
                 - --entryPoints.web.address=:8000/tcp
                 - --entryPoints.websecure.address=:8443/tcp
                 - --api.dashboard=true
+                - --api.insecure=false
                 - --ping=true
+                - --core.strictHTTPServersTransport=true
                 - --metrics.prometheus=true
                 - --metrics.prometheus.entrypoint=metrics
                 - --experimental.abortonpluginfailure=true
                 - --providers.kubernetescrd
                 - --providers.kubernetescrd.labelSelector=traefik.io/controller=traefik-public
                 - --providers.kubernetescrd.ingressClass=traefik-public
+                - --providers.kubernetescrd.crossProviderNamespaces=
+                - --providers.kubernetescrd.safeNaming=true
                 - --providers.kubernetescrd.allowEmptyServices=true
                 - --providers.kubernetesingress
                 - --providers.kubernetesingress.allowEmptyServices=true
@@ -72,7 +77,24 @@ renders:
                 - --providers.kubernetesgateway.statusaddress.service.name=traefik-public
                 - --providers.kubernetesgateway.statusaddress.service.namespace=NAMESPACE
                 - --providers.kubernetesgateway.gatewayClass=traefik-public
+                - --providers.file.directory=/etc/traefik/dynamic
+                - --providers.file.watch=true
+                - --entryPoints.web.http.encodedCharacters.allowEncodedBackSlash=false
+                - --entryPoints.web.http.encodedCharacters.allowEncodedHash=true
+                - --entryPoints.web.http.encodedCharacters.allowEncodedNullCharacter=false
+                - --entryPoints.web.http.encodedCharacters.allowEncodedPercent=true
+                - --entryPoints.web.http.encodedCharacters.allowEncodedQuestionMark=true
+                - --entryPoints.web.http.encodedCharacters.allowEncodedSemicolon=true
+                - --entryPoints.web.http.encodedCharacters.allowEncodedSlash=true
                 - --entryPoints.web.transport.lifeCycle.requestAcceptGraceTimeout=5s
+                - --entryPoints.websecure.http.encodedCharacters.allowEncodedBackSlash=false
+                - --entryPoints.websecure.http.encodedCharacters.allowEncodedHash=true
+                - --entryPoints.websecure.http.encodedCharacters.allowEncodedNullCharacter=false
+                - --entryPoints.websecure.http.encodedCharacters.allowEncodedPercent=true
+                - --entryPoints.websecure.http.encodedCharacters.allowEncodedQuestionMark=true
+                - --entryPoints.websecure.http.encodedCharacters.allowEncodedSemicolon=true
+                - --entryPoints.websecure.http.encodedCharacters.allowEncodedSlash=true
+                - --entryPoints.websecure.http.middlewares=security-headers@file
                 - --entryPoints.websecure.http.tls=true
                 - --entryPoints.websecure.transport.lifeCycle.requestAcceptGraceTimeout=5s
                 - --log.level=INFO
@@ -136,6 +158,8 @@ renders:
                   name: data
                 - mountPath: /tmp
                   name: tmp
+                - mountPath: /etc/traefik/dynamic
+                  name: traefik-extra-config
           hostNetwork: false
           securityContext:
             runAsGroup: 65532
@@ -150,6 +174,9 @@ renders:
               name: data
             - emptyDir: {}
               name: tmp
+            - configMap:
+                name: traefik-public-file-provider
+              name: traefik-extra-config
   3: |
     apiVersion: gateway.networking.k8s.io/v1
     kind: GatewayClass
@@ -181,6 +208,28 @@ renders:
     spec:
       controller: traefik.io/ingress-controller
   5: |
+    apiVersion: v1
+    data:
+      config.yml: |-
+        http:
+          middlewares:
+            security-headers:
+              headers:
+                contentTypeNosniff: true
+                referrerPolicy: strict-origin-when-cross-origin
+                stsSeconds: 31536000
+    kind: ConfigMap
+    metadata:
+      labels:
+        app.kubernetes.io/instance: traefik-public
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: traefik
+        app.kubernetes.io/version: v3.8.2
+        helm.sh/chart: app-43.3.1
+        traefik.io/controller: traefik-public
+      name: traefik-public-file-provider
+      namespace: NAMESPACE
+  6: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -302,7 +351,7 @@ renders:
           - tlsroutes/status
         verbs:
           - update
-  6: |
+  7: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -322,7 +371,7 @@ renders:
       - kind: ServiceAccount
         name: traefik-public
         namespace: NAMESPACE
-  7: |
+  8: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: Role
     metadata:
@@ -342,7 +391,7 @@ renders:
           - pods
         verbs:
           - get
-  8: |
+  9: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: RoleBinding
     metadata:
@@ -363,7 +412,7 @@ renders:
       - kind: ServiceAccount
         name: traefik-public
         namespace: NAMESPACE
-  9: |
+  10: |
     apiVersion: v1
     automountServiceAccountToken: false
     kind: ServiceAccount
@@ -378,7 +427,7 @@ renders:
         traefik.io/controller: traefik-public
       name: traefik-public
       namespace: NAMESPACE
-  10: |
+  11: |
     apiVersion: v1
     kind: Service
     metadata:
